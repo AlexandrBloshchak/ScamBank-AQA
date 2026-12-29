@@ -1,0 +1,47 @@
+from __future__ import annotations
+
+import allure
+import pytest
+
+from src.main.api.conctants.error_messages import ErrorMessages
+from src.main.api.generators.deposit_account_factory import DepositAccountFactory
+from src.main.api.models.create_account_response import CreateAccountResponse
+from src.main.api.models.create_user_request import CreateUserRequest
+from src.main.api.models.error_response import ErrorResponse
+from src.main.api.steps import UserSteps
+from src.main.db.steps.account_steps import AccountDbSteps
+
+
+@pytest.mark.api
+@allure.tag("пополнение")
+class TestDepositAccount:
+    # Swagger исключает нижнюю границу 1000, хотя по требованиям пополнение на 1000 допустимо.
+    def test_deposit_account(self, create_user: CreateUserRequest, create_account: CreateAccountResponse, account_db_steps: AccountDbSteps):
+        deposit_request = DepositAccountFactory.build(accountId=create_account.id)
+
+        deposit_account_response = UserSteps.valid_deposit_account(deposit_request, create_user.username, create_user.password)
+        db_balance = account_db_steps.get_balance(create_account.id)
+
+        assert deposit_account_response.balance == create_account.balance + deposit_request.amount, (
+            f"Ожидали баланс {create_account.balance + deposit_request.amount}, получили {deposit_account_response.balance}"
+        )
+        assert db_balance == deposit_account_response.balance, (
+            f"Ожидали баланс в БД {deposit_account_response.balance}, получили {db_balance}"
+        )
+
+    @pytest.mark.parametrize(
+        "amount",
+        [
+            pytest.param(999.0, id="below_minimum"),
+            pytest.param(9_001.0, id="above_maximum"),
+        ],
+    )
+    def test_deposit_amount_out_of_range(self, create_user: CreateUserRequest, create_account: CreateAccountResponse, amount: float):
+        deposit_request = DepositAccountFactory.build(accountId=create_account.id, amount=amount)
+
+        response = UserSteps.invalid_deposit_account_bad_request(deposit_request, create_user.username, create_user.password)
+        error = ErrorResponse.model_validate_json(response.content)
+
+        assert error.error == ErrorMessages.DEPOSIT_AMOUNT_OUT_OF_RANGE, (
+            f"Ожидали ошибку {ErrorMessages.DEPOSIT_AMOUNT_OUT_OF_RANGE}, получили {error.error}"
+        )
