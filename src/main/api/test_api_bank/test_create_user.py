@@ -16,19 +16,29 @@ from src.main.db.steps.user_steps import UserDbSteps
 class TestUserCreate:
     def test_create_user(self, user_db_steps: UserDbSteps):
         user_request = CreateUserRequestFactory.build(role=UserSteps.role)
-        create_user_response = AdminSteps.valid_create_user(user_request)
 
-        assert create_user_response.username == user_request.username
-        assert create_user_response.role == user_request.role
-        assert user_db_steps.get_username(create_user_response.id) == user_request.username, \
-            (f"Ожидали получить имя {user_request.username}"
-             f"пришел {user_db_steps.get_username(create_user_response.id)}")
+        create_user_response = AdminSteps.valid_create_user(user_request)
+        db_username = user_db_steps.get_username(create_user_response.id)
+
+        assert create_user_response.username == user_request.username, (
+            f"Ожидали имя пользователя {user_request.username}, получили {create_user_response.username}"
+        )
+        assert create_user_response.role == user_request.role, (
+            f"Ожидали роль {user_request.role}, получили {create_user_response.role}"
+        )
+        assert db_username == user_request.username, (
+            f"Ожидали имя пользователя в БД {user_request.username}, получили {db_username}"
+        )
 
     def test_user_cannot_create_user(self, create_user: CreateUserRequest):
         user_request = CreateUserRequestFactory.build(role=UserSteps.role)
+
         response = UserSteps.invalid_create_user(user_request, create_user.username, create_user.password)
         error = ErrorResponse.model_validate_json(response.content)
-        assert error.error == ErrorMessages.ADMIN_ACCESS_REQUIRED
+
+        assert error.error == ErrorMessages.ADMIN_ACCESS_REQUIRED, (
+            f"Ожидали ошибку {ErrorMessages.ADMIN_ACCESS_REQUIRED}, получили {error.error}"
+        )
 
     @pytest.mark.parametrize(
         ("username", "expected_error"),
@@ -41,9 +51,13 @@ class TestUserCreate:
     )
     def test_create_user_with_wrong_username(self, username: str, expected_error: ErrorMessages):
         user_request = CreateUserRequestFactory.build(role=UserSteps.role, username=username)
+
         response = AdminSteps.invalid_create_user(user_request)
         error = ErrorResponse.model_validate_json(response.content)
-        assert error.error == expected_error
+
+        assert error.error == expected_error, (
+            f"Ожидали ошибку имени пользователя {expected_error}, получили {error.error}"
+        )
 
     @pytest.mark.parametrize(
         ("password", "expected_errors"),
@@ -104,6 +118,10 @@ class TestUserCreate:
     )
     def test_create_user_with_wrong_password(self, password: str, expected_errors: tuple[ErrorMessages, ...]):
         user_request = CreateUserRequestFactory.build(role=UserSteps.role, password=password)
+
         response = AdminSteps.invalid_create_user(user_request)
         error = ErrorResponse.model_validate_json(response.content)
-        assert error.error.splitlines() == list(expected_errors)
+
+        assert error.error.splitlines() == list(expected_errors), (
+            f"Ожидали ошибки пароля {list(expected_errors)}, получили {error.error.splitlines()}"
+        )

@@ -21,14 +21,25 @@ class TestDepositAccount:
         deposit_request = DepositAccountFactory.build(accountId=create_account.id)
 
         deposit_account_response = UserSteps.valid_deposit_account(deposit_request, create_user.username, create_user.password)
-
-        assert deposit_account_response.balance == create_account.balance + deposit_request.amount
-        assert account_db_steps.get_balance(create_account.id) == deposit_account_response.balance
+        db_balance = account_db_steps.get_balance(create_account.id)
         transactions = transaction_db_steps.get_for_account(create_account.id)
-        assert len(transactions) == 1
-        assert transactions[0].transaction_type == "deposit"
-        assert transactions[0].to_account_id == create_account.id
-        assert transactions[0].amount == deposit_request.amount
+
+        assert deposit_account_response.balance == create_account.balance + deposit_request.amount, (
+            f"Ожидали баланс {create_account.balance + deposit_request.amount}, получили {deposit_account_response.balance}"
+        )
+        assert db_balance == deposit_account_response.balance, (
+            f"Ожидали баланс в БД {deposit_account_response.balance}, получили {db_balance}"
+        )
+        assert len(transactions) == 1, f"Ожидали одну транзакцию пополнения, получили {len(transactions)}"
+        assert transactions[0].transaction_type == "deposit", (
+            f"Ожидали тип транзакции deposit, получили {transactions[0].transaction_type}"
+        )
+        assert transactions[0].to_account_id == create_account.id, (
+            f"Ожидали пополнение счёта {create_account.id}, получили счёт {transactions[0].to_account_id}"
+        )
+        assert transactions[0].amount == deposit_request.amount, (
+            f"Ожидали сумму транзакции {deposit_request.amount}, получили {transactions[0].amount}"
+        )
 
     @pytest.mark.parametrize(
         "amount",
@@ -42,8 +53,16 @@ class TestDepositAccount:
 
         response = UserSteps.invalid_deposit_account_bad_request(deposit_request, create_user.username, create_user.password)
         error = ErrorResponse.model_validate_json(response.content)
-        assert error.error == ErrorMessages.DEPOSIT_AMOUNT_OUT_OF_RANGE
+
+        assert error.error == ErrorMessages.DEPOSIT_AMOUNT_OUT_OF_RANGE, (
+            f"Ожидали ошибку {ErrorMessages.DEPOSIT_AMOUNT_OUT_OF_RANGE}, получили {error.error}"
+        )
 
         updated_account = UserSteps.valid_get_transactions(create_account.id, create_user.username, create_user.password)
-        assert updated_account.balance == create_account.balance
-        assert updated_account.transactions == []
+
+        assert updated_account.balance == create_account.balance, (
+            f"После отказа ожидали баланс {create_account.balance}, получили {updated_account.balance}"
+        )
+        assert updated_account.transactions == [], (
+            f"После отказа ожидали пустую историю транзакций, получили {updated_account.transactions}"
+        )
