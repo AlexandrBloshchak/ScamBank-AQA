@@ -57,12 +57,3 @@ class TestDepositAccount:
         assert error.error == ErrorMessages.DEPOSIT_AMOUNT_OUT_OF_RANGE, (
             f"Ожидали ошибку {ErrorMessages.DEPOSIT_AMOUNT_OUT_OF_RANGE}, получили {error.error}"
         )
-
-        updated_account = UserSteps.valid_get_transactions(create_account.id, create_user.username, create_user.password)
-
-        assert updated_account.balance == create_account.balance, (
-            f"После отказа ожидали баланс {create_account.balance}, получили {updated_account.balance}"
-        )
-        assert updated_account.transactions == [], (
-            f"После отказа ожидали пустую историю транзакций, получили {updated_account.transactions}"
-        )

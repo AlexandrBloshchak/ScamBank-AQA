@@ -38,14 +38,8 @@ class TestCreateAccount:
             f"Ожидали ошибку {ErrorMessages.ADMIN_CANNOT_CREATE_ACCOUNT}, получили {error.error}"
         )
 
+    @pytest.mark.usefixtures("second_account")
     def test_user_cannot_create_third_account(self, create_user: CreateUserRequest):
-        first_account = UserSteps.valid_create_account(create_user.username, create_user.password)
-        second_account = UserSteps.valid_create_account(create_user.username, create_user.password)
-
-        assert first_account.id != second_account.id, (
-            f"Ожидали два разных счёта, получили одинаковый id={first_account.id}"
-        )
-
         response = UserSteps.invalid_create_account_limit(create_user.username, create_user.password)
         error = ErrorResponse.model_validate_json(response.content)
 
