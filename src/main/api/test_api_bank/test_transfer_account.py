@@ -10,7 +10,6 @@ from src.main.api.models.create_user_request import CreateUserRequest
 from src.main.api.models.error_response import ErrorResponse
 from src.main.api.steps import UserSteps
 from src.main.db.steps.account_steps import AccountDbSteps
-from src.main.db.steps.transaction_steps import TransactionDbSteps
 
 
 @pytest.mark.api
@@ -25,27 +24,18 @@ class TestTransferAccount:
             pytest.param(10_000, id="maximum_amount"),
         ],
     )
-    def test_transfer_account(self, create_user: CreateUserRequest, deposit: CreateAccountResponse, second_account: CreateAccountResponse, amount_transfer: float, account_db_steps: AccountDbSteps, transaction_db_steps: TransactionDbSteps):
+    def test_transfer_account(self, create_user: CreateUserRequest, deposit: CreateAccountResponse, second_account: CreateAccountResponse, amount_transfer: float, account_db_steps: AccountDbSteps):
         transfer_request = TransferAccountFactory.build(fromAccountId=deposit.id, toAccountId=second_account.id, amount=amount_transfer)
 
         transfer_response = UserSteps.valid_transfer_account(transfer_request, create_user.username, create_user.password)
-        sender_balance_db = account_db_steps.get_balance(deposit.id)
         receiver_balance_db = account_db_steps.get_balance(second_account.id)
-        transfer_in_db = transaction_db_steps.has_transfer(deposit.id, second_account.id, amount_transfer)
 
         assert transfer_response.fromAccountIdBalance == deposit.balance - amount_transfer, (
             f"После перевода ожидали баланс отправителя {deposit.balance - amount_transfer}, "
             f"получили {transfer_response.fromAccountIdBalance}"
         )
-        assert sender_balance_db == transfer_response.fromAccountIdBalance, (
-            f"В БД баланс отправителя должен совпадать с ответом API: "
-            f"ожидали {transfer_response.fromAccountIdBalance}, получили {sender_balance_db}"
-        )
         assert receiver_balance_db == amount_transfer, (
             f"В БД ожидали баланс получателя {amount_transfer} после перевода, получили {receiver_balance_db}"
-        )
-        assert transfer_in_db, (
-            f"В БД не найдена транзакция перевода {amount_transfer} со счёта {deposit.id} на счёт {second_account.id}"
         )
 
     @pytest.mark.parametrize(

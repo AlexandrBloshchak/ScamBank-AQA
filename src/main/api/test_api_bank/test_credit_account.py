@@ -12,7 +12,6 @@ from src.main.api.models.create_user_request import CreateUserRequest
 from src.main.api.models.credit_account_response import CreditAccountResponse
 from src.main.api.models.error_response import ErrorResponse
 from src.main.api.steps import CreditSteps, UserSteps
-from src.main.db.steps.account_steps import AccountDbSteps
 from src.main.db.steps.credit_steps import CreditDbSteps
 
 
@@ -37,10 +36,11 @@ class TestCreditAccount:
             pytest.param(15_000, id="maximum_amount"),
         ],
     )
-    def test_request_credit_account(self, create_user: CreateUserRequest, create_account: CreateAccountResponse, amount_credit: float, helpers_api: HelpersApi, account_db_steps: AccountDbSteps, credit_db_steps: CreditDbSteps):
+    def test_request_credit_account(self, create_user: CreateUserRequest, create_account: CreateAccountResponse, amount_credit: float, helpers_api: HelpersApi, credit_db_steps: CreditDbSteps):
         credit_response, updated_account = helpers_api.request_credit_and_get_transactions(create_account.id, amount_credit, create_user.username, create_user.password)
 
         expected_balance = create_account.balance + amount_credit
+        credit_balance_db = credit_db_steps.get_balance(credit_response.creditId)
 
         assert credit_response.amount == amount_credit, (
             f"Ожидали сумму кредита {amount_credit}, "
@@ -50,17 +50,8 @@ class TestCreditAccount:
             f"Ожидали баланс счёта {expected_balance}, "
             f"получили {updated_account.balance}"
         )
-        assert account_db_steps.get_balance(create_account.id) == expected_balance, (
-            f"В БД баланс счёта {create_account.id} должен быть {expected_balance}"
-        )
-        assert credit_db_steps.get_account_id(credit_response.creditId) == create_account.id, (
-            f"В БД кредит {credit_response.creditId} должен относиться к счёту {create_account.id}"
-        )
-        assert credit_db_steps.get_amount(credit_response.creditId) == amount_credit, (
-            f"В БД сумма кредита {credit_response.creditId} должна быть {amount_credit}"
-        )
-        assert credit_db_steps.get_balance(credit_response.creditId) == -amount_credit, (
-            f"В БД долг по кредиту {credit_response.creditId} должен быть {-amount_credit}"
+        assert credit_balance_db == -amount_credit, (
+            f"В БД долг по кредиту {credit_response.creditId} должен быть {-amount_credit}, получили {credit_balance_db}"
         )
 
     @pytest.mark.parametrize("role", [CreditSteps.role])

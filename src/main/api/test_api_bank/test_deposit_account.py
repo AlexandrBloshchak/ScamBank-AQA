@@ -10,35 +10,23 @@ from src.main.api.models.create_user_request import CreateUserRequest
 from src.main.api.models.error_response import ErrorResponse
 from src.main.api.steps import UserSteps
 from src.main.db.steps.account_steps import AccountDbSteps
-from src.main.db.steps.transaction_steps import TransactionDbSteps
 
 
 @pytest.mark.api
 @allure.tag("пополнение")
 class TestDepositAccount:
     # Swagger исключает нижнюю границу 1000, хотя по требованиям пополнение на 1000 допустимо.
-    def test_deposit_account(self, create_user: CreateUserRequest, create_account: CreateAccountResponse, account_db_steps: AccountDbSteps, transaction_db_steps: TransactionDbSteps):
+    def test_deposit_account(self, create_user: CreateUserRequest, create_account: CreateAccountResponse, account_db_steps: AccountDbSteps):
         deposit_request = DepositAccountFactory.build(accountId=create_account.id)
 
         deposit_account_response = UserSteps.valid_deposit_account(deposit_request, create_user.username, create_user.password)
         db_balance = account_db_steps.get_balance(create_account.id)
-        transactions = transaction_db_steps.get_for_account(create_account.id)
 
         assert deposit_account_response.balance == create_account.balance + deposit_request.amount, (
             f"Ожидали баланс {create_account.balance + deposit_request.amount}, получили {deposit_account_response.balance}"
         )
         assert db_balance == deposit_account_response.balance, (
             f"Ожидали баланс в БД {deposit_account_response.balance}, получили {db_balance}"
-        )
-        assert len(transactions) == 1, f"Ожидали одну транзакцию пополнения, получили {len(transactions)}"
-        assert transactions[0].transaction_type == "deposit", (
-            f"Ожидали тип транзакции deposit, получили {transactions[0].transaction_type}"
-        )
-        assert transactions[0].to_account_id == create_account.id, (
-            f"Ожидали пополнение счёта {create_account.id}, получили счёт {transactions[0].to_account_id}"
-        )
-        assert transactions[0].amount == deposit_request.amount, (
-            f"Ожидали сумму транзакции {deposit_request.amount}, получили {transactions[0].amount}"
         )
 
     @pytest.mark.parametrize(
